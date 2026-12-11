@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+<!-- core-site.xml: settings shared by every Hadoop component -->
+<configuration>
+  <!-- The address of HDFS. "hdfs://localhost:9000" is the NameNode on this Mac. -->
+  <property>
+    <name>fs.defaultFS</name>
+    <value>hdfs://localhost:9000</value>
+  </property>
+  <!-- Scratch space for temporary files -->
+  <property>
+    <name>hadoop.tmp.dir</name>
+    <value>/Users/kanak/bda-hadoop/data/tmp</value>
+  </property>
+</configuration>

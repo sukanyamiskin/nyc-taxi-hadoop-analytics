@@ -1,0 +1,1087 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NYC Taxi Analytics</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f5f2;
+    --surface: #fcfcfb;
+    --surface-2: #f0efec;
+    --border: #e2e0da;
+    --text: #0b0b0b;
+    --text-2: #52514e;
+    --text-3: #7a7974;
+    --accent: #2a78d6;
+    --accent-soft: #e3eefb;
+    --series-1: #2a78d6;
+    --grid: #e7e5df;
+    --good: #0ca30c;
+    --good-text: #006300;
+    --pending: #8a8983;
+    --critical: #d03b3b;
+    --taxi: #f2b705;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #121211;
+      --surface: #1a1a19;
+      --surface-2: #242422;
+      --border: #33332f;
+      --text: #f0efec;
+      --text-2: #c3c2b7;
+      --text-3: #93928a;
+      --accent: #3987e5;
+      --accent-soft: #1d2a3b;
+      --series-1: #3987e5;
+      --grid: #2c2c29;
+      --good-text: #4cc94c;
+      --pending: #8a8983;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #121211; --surface: #1a1a19; --surface-2: #242422; --border: #33332f;
+    --text: #f0efec; --text-2: #c3c2b7; --text-3: #93928a;
+    --accent: #3987e5; --accent-soft: #1d2a3b; --series-1: #3987e5; --grid: #2c2c29;
+    --good-text: #4cc94c;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }   /* so hidden cards stay hidden even when they use grid/flex */
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+
+  /* Header + nav */
+  header { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; }
+  .bar { display: flex; align-items: center; gap: 16px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; white-space: nowrap; }
+  .brand .logo { width: 28px; height: 28px; border-radius: 7px; background: var(--taxi); display: grid; place-items: center; font-size: 16px; }
+  nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; flex: 1; }
+  nav a {
+    text-decoration: none; color: var(--text-2); padding: 7px 12px; border-radius: 8px;
+    font-size: 14.5px; white-space: nowrap;
+  }
+  nav a:hover { background: var(--surface-2); color: var(--text); }
+  nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .theme-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text-2); border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 14px; }
+
+  main { padding: 32px 0 64px; }
+  section.page { display: none; }
+  section.page.active { display: block; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 8px; letter-spacing: -0.01em; }
+  h2 { font-size: 20px; margin: 40px 0 14px; }
+  h3 { font-size: 16px; margin: 0 0 6px; }
+  .lead { color: var(--text-2); font-size: 17px; margin: 0 0 24px; max-width: 720px; }
+  .muted { color: var(--text-3); font-size: 14px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+  .grid { display: grid; gap: 14px; }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  .g3 { grid-template-columns: repeat(3, 1fr); }
+  .g2 { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 860px) { .g4 { grid-template-columns: repeat(2, 1fr); } .g3 { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .g4, .g2 { grid-template-columns: 1fr; } h1 { font-size: 25px; } }
+
+  /* Stat tiles */
+  .stat .label { color: var(--text-2); font-size: 14px; }
+  .stat .value { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; margin: 2px 0; font-variant-numeric: tabular-nums; }
+  .stat .note { color: var(--text-3); font-size: 13px; }
+
+  /* Story steps */
+  .step .num { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 700; margin-bottom: 10px; }
+  .step p { margin: 0; color: var(--text-2); font-size: 15px; }
+  .step .tech { margin-top: 10px; font-size: 13px; color: var(--text-3); }
+
+  /* Progress list */
+  .phases { list-style: none; margin: 0; padding: 0; }
+  .phases li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .phases li:last-child { border-bottom: 0; }
+  .badge { font-size: 12.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
+  .badge.done { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good-text); }
+  .badge.next { background: var(--accent-soft); color: var(--accent); }
+  .badge.later { background: var(--surface-2); color: var(--text-3); }
+  .phases .ph-title { font-weight: 600; }
+  .phases .ph-desc { color: var(--text-2); font-size: 14.5px; }
+  .phases .ph-num { width: 28px; color: var(--text-3); font-weight: 700; flex: none; padding-top: 1px; }
+  .phases .ph-body { flex: 1; }
+
+  /* Pipeline diagram */
+  .pipeline { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding-bottom: 6px; }
+  .node { flex: 1 0 150px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; min-width: 150px; }
+  .node .where { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); font-weight: 600; }
+  .node .what { font-weight: 600; margin: 4px 0; }
+  .node .detail { font-size: 13.5px; color: var(--text-2); }
+  .node.hadoop { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .arrow { flex: 0 0 28px; display: grid; place-items: center; color: var(--text-3); font-size: 18px; }
+  @media (max-width: 760px) {
+    .pipeline { flex-direction: column; }
+    .arrow { transform: rotate(90deg); height: 28px; }
+    .node { min-width: 0; flex: none; }
+  }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--text-2); font-weight: 600; font-size: 13.5px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-scroll { overflow-x: auto; }
+
+  /* Charts */
+  .chart-card { position: relative; }
+  .chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .chart-head p { margin: 2px 0 0; color: var(--text-2); font-size: 14px; }
+  .toggle { border: 1px solid var(--border); background: var(--surface); color: var(--text-2); border-radius: 8px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+  .toggle:hover { color: var(--text); }
+  .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart .axis text { fill: var(--text-3); font-size: 12px; }
+  .chart .gridline { stroke: var(--grid); stroke-width: 1; }
+  .chart .baseline { stroke: var(--text-3); stroke-width: 1; }
+  .chart .bar-mark { fill: var(--series-1); }
+  .chart .hit { fill: transparent; cursor: default; }
+  .chart .hit:hover + .bar-mark, .chart .bar-mark.hover { opacity: .78; }
+  .chart .dlabel { fill: var(--text); font-size: 12px; font-weight: 600; }
+  .tooltip {
+    position: absolute; pointer-events: none; background: var(--text); color: var(--surface);
+    padding: 7px 10px; border-radius: 8px; font-size: 13px; line-height: 1.35; white-space: nowrap;
+    transform: translate(-50%, calc(-100% - 10px)); opacity: 0; transition: opacity .08s; z-index: 3;
+  }
+  .tooltip b { font-variant-numeric: tabular-nums; }
+  .insights { margin: 14px 0 0; padding-left: 20px; color: var(--text-2); }
+  .insights li { margin: 4px 0; }
+  .chart .cell { stroke: transparent; stroke-width: 2; }
+  .chart .cell.hover { stroke: var(--text); }
+  .legend-ramp { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-3); margin-top: 8px; padding-left: 44px; flex-wrap: wrap; }
+  .legend-ramp .ramp { display: inline-flex; }
+  .legend-ramp .ramp i { width: 16px; height: 10px; display: inline-block; }
+  a.quick { text-decoration: none; color: var(--text); display: block; transition: border-color .12s; }
+  a.quick:hover { border-color: var(--accent); }
+  .placeholder { border-style: dashed; color: var(--text-3); display: flex; flex-direction: column; justify-content: center; min-height: 150px; }
+  .placeholder h3 { color: var(--text-2); }
+
+  /* Live status */
+  .status { display: flex; align-items: center; gap: 10px; margin: 6px 0 14px; font-weight: 600; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--pending); flex: none; }
+  .dot.up { background: var(--good); }
+  .dot.down { background: var(--critical); }
+  .btn { display: inline-block; background: var(--accent); color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 9px; font-weight: 600; font-size: 14.5px; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13.5px; }
+  code { background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
+  pre { background: var(--surface-2); padding: 12px 14px; border-radius: 10px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+
+  /* Report */
+  .report-layout { display: grid; grid-template-columns: 220px 1fr; gap: 20px; align-items: start; }
+  .report-nav { position: sticky; top: 80px; display: flex; flex-direction: column; gap: 4px; }
+  .report-nav button { text-align: left; border: 0; background: none; color: var(--text-2); padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 14.5px; }
+  .report-nav button.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .report-body h1 { font-size: 24px; }
+  .report-body h2 { font-size: 18px; margin-top: 28px; }
+  .report-body table { margin: 10px 0; }
+  @media (max-width: 760px) {
+    .report-layout { grid-template-columns: 1fr; }
+    .report-nav { position: static; flex-direction: row; overflow-x: auto; }
+    .report-nav button { white-space: nowrap; }
+  }
+  footer { color: var(--text-3); font-size: 13px; padding: 24px 0 40px; border-top: 1px solid var(--border); }
+
+  /* Fare calculator + scatter */
+  .calc { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
+  .calc label { display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; color: var(--text-2); font-weight: 600; min-width: 0; }
+  .calc select { font: inherit; font-weight: 400; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; min-width: 0; }
+  .calc-out { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .calc-out .label { color: var(--text-2); font-size: 14px; }
+  .calc-out .big { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .calc-out .muted-big { color: var(--text-2); }
+  .calc-out .note { color: var(--text-3); font-size: 13px; }
+  @media (max-width: 560px) { .calc { grid-template-columns: 1fr; } }
+  .chart .dot-mark { fill: var(--series-1); fill-opacity: .35; }
+  .chart .ideal { stroke: var(--text-2); stroke-width: 1.5; stroke-dasharray: 5 4; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <div class="brand"><div class="logo">🚕</div><span>NYC Taxi Analytics</span></div>
+    <nav id="nav">
+      <a href="#home">Home</a>
+      <a href="#dataset">Dataset</a>
+      <a href="#how">How it works</a>
+      <a href="#dashboard">Dashboard</a>
+      <a href="#predict">Prediction</a>
+      <a href="#live">Hadoop live</a>
+      <a href="#report">Report</a>
+    </nav>
+    <button class="theme-btn" id="themeBtn" title="Switch light/dark">◐</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- HOME -->
+  <section class="page" id="page-home">
+    <h1>Big Data Analytics on 20 million taxi rides</h1>
+    <p class="lead">This project uses <b>Hadoop</b> to store and analyse every yellow-taxi ride in New York City
+      from January to June 2024, and to find patterns such as when and where people take taxis.</p>
+
+    <div class="grid g4" id="homeStats"></div>
+
+    <div class="grid g2" id="quickLinks" style="margin-top:14px" hidden>
+      <a class="card quick" href="#report" data-doc="Final Report">
+        <h3>📄 Final report</h3><span class="muted">Abstract, method, results, challenges, conclusion</span></a>
+      <a class="card quick" href="#report" data-doc="Viva Guide">
+        <h3>🎤 Viva guide</h3><span class="muted">5-minute demo steps and likely questions with answers</span></a>
+    </div>
+
+    <h2>The project in simple words</h2>
+    <div class="grid g4">
+      <div class="card step"><div class="num">1</div><h3>Get the data</h3>
+        <p>Download 6 months of real taxi records from the NYC government website.</p>
+        <div class="tech">Source: NYC TLC</div></div>
+      <div class="card step"><div class="num">2</div><h3>Store it in Hadoop</h3>
+        <p>Too big for one program, so it's cut into blocks and kept in Hadoop's storage.</p>
+        <div class="tech">Tool: HDFS</div></div>
+      <div class="card step"><div class="num">3</div><h3>Process it in parallel</h3>
+        <p>Many workers each handle one block at the same time, then the results are added up.</p>
+        <div class="tech">Tools: MapReduce + Spark on YARN</div></div>
+      <div class="card step"><div class="num">4</div><h3>Show the answers</h3>
+        <p>Results become the charts and report on this website.</p>
+        <div class="tech">Output: Dashboard</div></div>
+    </div>
+
+    <h2>Project progress</h2>
+    <div class="card"><ul class="phases" id="phases"></ul></div>
+  </section>
+
+  <!-- DATASET -->
+  <section class="page" id="page-dataset">
+    <h1>The dataset</h1>
+    <p class="lead">NYC Yellow Taxi trip records, published free by the NYC Taxi &amp; Limousine Commission (TLC).
+      Each row is one taxi ride.</p>
+
+    <div class="card chart-card">
+      <div class="chart-head">
+        <div><h3>Rides per month, 2024</h3><p>Number of taxi rides recorded each month</p></div>
+        <button class="toggle" data-table="monthsTable">Show table</button>
+      </div>
+      <div class="chart" id="monthsChart"></div>
+      <div class="table-scroll" id="monthsTable" hidden></div>
+    </div>
+
+    <h2>What each ride records</h2>
+    <div class="card table-scroll">
+      <table>
+        <thead><tr><th>Column</th><th>Meaning</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td><code>tpep_pickup_datetime</code></td><td>When the ride started</td><td>2024-01-01 00:57</td></tr>
+          <tr><td><code>tpep_dropoff_datetime</code></td><td>When the ride ended</td><td>2024-01-01 01:17</td></tr>
+          <tr><td><code>passenger_count</code></td><td>Number of passengers</td><td>1</td></tr>
+          <tr><td><code>trip_distance</code></td><td>Distance in miles</td><td>1.72</td></tr>
+          <tr><td><code>PULocationID</code> / <code>DOLocationID</code></td><td>Pickup / drop-off zone (1–265)</td><td>186 → 79</td></tr>
+          <tr><td><code>payment_type</code></td><td>1 = card, 2 = cash, …</td><td>2</td></tr>
+          <tr><td><code>fare_amount</code></td><td>Meter fare in dollars</td><td>17.70</td></tr>
+          <tr><td><code>tip_amount</code></td><td>Tip in dollars</td><td>0.00</td></tr>
+          <tr><td><code>total_amount</code></td><td>Total paid, with taxes and tip</td><td>22.70</td></tr>
+        </tbody>
+      </table>
+      <p class="muted" id="colNote"></p>
+    </div>
+
+    <h2>Data quality: real data is messy</h2>
+    <p class="lead" style="margin-bottom:14px">Problems found across all 6 months, before cleaning.</p>
+    <div class="grid g4" id="qualityStats"></div>
+
+    <div id="cleaningBlock" hidden>
+      <h2>Cleaning with Spark (Phase 4)</h2>
+      <div class="card chart-card">
+        <div class="chart-head">
+          <div><h3>Rows removed by each cleaning rule</h3><p>Rules applied one after another; a row is counted under the first rule it fails</p></div>
+          <button class="toggle" data-table="cleanTable">Show table</button>
+        </div>
+        <div class="chart" id="cleanChart"></div>
+        <div class="table-scroll" id="cleanTable" hidden></div>
+        <ul class="insights" id="cleanInsights"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="page" id="page-how">
+    <h1>How it works</h1>
+    <p class="lead">The path the data takes, from the internet to this dashboard. The highlighted steps run inside Hadoop.</p>
+
+    <div class="pipeline">
+      <div class="node"><div class="where">Internet</div><div class="what">NYC TLC website</div><div class="detail" id="rawNode">6 Parquet files</div></div>
+      <div class="arrow">→</div>
+      <div class="node hadoop"><div class="where">Hadoop · HDFS</div><div class="what">Raw storage</div><div class="detail"><code>/taxi/raw</code></div></div>
+      <div class="arrow">→</div>
+      <div class="node hadoop"><div class="where">Hadoop · HDFS</div><div class="what">Text (CSV) copy</div><div class="detail">2 GB, split into 18 blocks</div></div>
+      <div class="arrow">→</div>
+      <div class="node hadoop"><div class="where">Hadoop · YARN</div><div class="what">MapReduce job</div><div class="detail">Rides per hour, 18 map tasks</div></div>
+      <div class="arrow">→</div>
+      <div class="node hadoop"><div class="where">Hadoop · YARN</div><div class="what">Spark jobs</div><div class="detail">Clean (→ 19.4M rides), then 9 SQL questions</div></div>
+      <div class="arrow">→</div>
+      <div class="node"><div class="where">Project folder</div><div class="what">Results → website</div><div class="detail"><code>results/*.tsv</code></div></div>
+    </div>
+
+    <h2>MapReduce, explained with one example</h2>
+    <div class="grid g4">
+      <div class="card step"><div class="num">1</div><h3>Split</h3><p>HDFS has already cut the 20 million rides into 18 blocks.</p></div>
+      <div class="card step"><div class="num">2</div><h3>Map</h3><p>Each worker reads its block and writes <code>hour, 1</code> for every ride, e.g. <code>18, 1</code>.</p></div>
+      <div class="card step"><div class="num">3</div><h3>Shuffle</h3><p>Hadoop groups all the notes for the same hour together.</p></div>
+      <div class="card step"><div class="num">4</div><h3>Reduce</h3><p>The notes for each hour are added up, giving <code>18 → 1,456,754</code>.</p></div>
+    </div>
+
+    <h2>The Hadoop parts, in plain words</h2>
+    <div class="card table-scroll">
+      <table>
+        <thead><tr><th>Part</th><th>Role</th><th>Think of it as…</th></tr></thead>
+        <tbody>
+          <tr><td><b>HDFS</b></td><td>Stores big files by cutting them into 128 MB blocks</td><td>The library shelves</td></tr>
+          <tr><td>NameNode</td><td>Remembers which blocks make up which file</td><td>The library catalogue</td></tr>
+          <tr><td>DataNode</td><td>Holds the actual blocks</td><td>The shelves themselves</td></tr>
+          <tr><td><b>YARN</b></td><td>Hands out memory and CPU to jobs</td><td>The manager assigning work</td></tr>
+          <tr><td>ResourceManager / NodeManager</td><td>Schedules tasks / runs them</td><td>Manager / workers</td></tr>
+          <tr><td><b>MapReduce</b></td><td>Processes data in parallel: map, then reduce</td><td>Helpers counting, then adding up</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>The 5 Vs of big data in this project</h2>
+    <div class="card table-scroll">
+      <table>
+        <thead><tr><th>V</th><th>In this project</th></tr></thead>
+        <tbody>
+          <tr><td><b>Volume</b></td><td>20.3 million rows, 2 GB as text</td></tr>
+          <tr><td><b>Velocity</b></td><td>A new file is published every month</td></tr>
+          <tr><td><b>Variety</b></td><td>Parquet (columnar), CSV (text), zone lookup table</td></tr>
+          <tr><td><b>Veracity</b></td><td>Negative fares, zero-distance trips, missing values</td></tr>
+          <tr><td><b>Value</b></td><td>Rush-hour patterns, demand by time (and soon place)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <section class="page" id="page-dashboard">
+    <h1>Dashboard</h1>
+    <p class="lead">Answers produced by Hadoop. New charts appear here as each phase finishes.</p>
+
+    <div class="grid g4" id="dashStats"></div>
+
+    <div class="card chart-card" style="margin-top:14px">
+      <div class="chart-head">
+        <div><h3>Rides by hour of day</h3><p>All 20.3 million rides, Jan–Jun 2024 · computed with MapReduce</p></div>
+        <button class="toggle" data-table="hourTable">Show table</button>
+      </div>
+      <div class="chart" id="hourChart"></div>
+      <div class="table-scroll" id="hourTable" hidden></div>
+      <ul class="insights" id="hourInsights"></ul>
+    </div>
+
+    <div id="phase5" hidden>
+    <h2>Money &amp; trips <span class="muted">(clean data · Spark SQL)</span></h2>
+    <div class="grid g4" id="moneyStats"></div>
+
+    <h2>Where</h2>
+    <div class="card chart-card">
+      <div class="chart-head">
+        <div><h3>Top 10 pickup zones</h3><p>Where the most rides start · Jan–Jun 2024</p></div>
+        <button class="toggle" data-table="zonesTable">Show table</button>
+      </div>
+      <div class="chart" id="zonesChart"></div>
+      <div class="table-scroll" id="zonesTable" hidden></div>
+      <ul class="insights" id="zonesInsights"></ul>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="chart-head"><div><h3>Most common journeys</h3><p>Top 10 routes between two different zones</p></div></div>
+      <div class="table-scroll" id="routesTable"></div>
+    </div>
+
+    <h2>When</h2>
+    <div class="card chart-card">
+      <div class="chart-head">
+        <div><h3>Average rides per day, by weekday</h3><p>Averaged per day, so months with more Mondays don't skew it</p></div>
+        <button class="toggle" data-table="weekdayTable">Show table</button>
+      </div>
+      <div class="chart" id="weekdayChart"></div>
+      <div class="table-scroll" id="weekdayTable" hidden></div>
+    </div>
+
+    <div class="card chart-card" style="margin-top:14px">
+      <div class="chart-head">
+        <div><h3>Busiest times of the week</h3><p>Average rides in each hour of each weekday · colour scale below the chart</p></div>
+      </div>
+      <div class="chart" id="heatChart"></div>
+      <div class="legend-ramp" id="heatLegend"></div>
+      <ul class="insights" id="heatInsights"></ul>
+    </div>
+
+    <h2>Fares &amp; tips</h2>
+    <div class="grid g2">
+      <div class="card chart-card">
+        <div class="chart-head"><div><h3>Average fare by hour</h3><p>Meter fare in dollars</p></div></div>
+        <div class="chart" id="fareChart"></div>
+      </div>
+      <div class="card chart-card">
+        <div class="chart-head"><div><h3>Average tip by hour</h3><p>Tip as % of fare, card payments only</p></div></div>
+        <div class="chart" id="tipChart"></div>
+      </div>
+    </div>
+    <ul class="insights" id="fareInsights"></ul>
+
+    <div class="card chart-card" style="margin-top:14px">
+      <div class="chart-head">
+        <div><h3>How people pay</h3><p>Number of rides by payment method</p></div>
+        <button class="toggle" data-table="payTable">Show table</button>
+      </div>
+      <div class="chart" id="payChart"></div>
+      <div class="table-scroll" id="payTable" hidden></div>
+      <p class="muted" style="margin-bottom:0">Cash tips are not recorded by the meter, which is why tip analysis uses card payments only.</p>
+    </div>
+
+    <h2>Month by month</h2>
+    <div class="card table-scroll" id="monthlyTable"></div>
+    </div>
+
+    <div id="phase5Pending" class="grid g3" style="margin-top:28px">
+      <div class="card placeholder"><h3>Busiest pickup areas</h3><span>Appears after Phase 5</span></div>
+      <div class="card placeholder"><h3>Fares &amp; tips</h3><span>Appears after Phase 5</span></div>
+      <div class="card placeholder"><h3>Weekday vs weekend</h3><span>Appears after Phase 5</span></div>
+    </div>
+  </section>
+
+  <!-- PREDICTION -->
+  <section class="page" id="page-predict">
+    <h1>Fare prediction</h1>
+    <p class="lead">A machine-learning model, trained with <b>Spark MLlib on YARN</b>, predicts the fare of a ride
+      <i>before</i> it starts, using only distance, pickup and drop-off zones, hour, weekday and passengers.</p>
+
+    <div id="predictPending" class="card placeholder"><h3>Not trained yet</h3>
+      <span>Run <code>./scripts/spark-submit.sh spark/predict_fare.py</code>, then rebuild the website.</span></div>
+
+    <div id="predictBlock" hidden>
+      <div class="grid g4" id="predictStats"></div>
+
+      <h2>Try it: fare calculator</h2>
+      <div class="card">
+        <div class="calc">
+          <label>Route<select id="calcRoute"></select></label>
+          <label>Hour<select id="calcHour"></select></label>
+          <label>Day<select id="calcDay"></select></label>
+        </div>
+        <div class="calc-out">
+          <div><div class="label">Predicted fare</div><div class="big" id="calcPred">–</div><div class="note" id="calcMiles"></div></div>
+          <div><div class="label">Real average at that hour</div><div class="big muted-big" id="calcActual">–</div><div class="note">from the 19.4M clean rides</div></div>
+        </div>
+        <p class="muted" style="margin:12px 0 0">Predictions come from the trained Random Forest, computed in Spark for the 15 most popular routes, every hour and weekday. Meter fare only, before tips, tolls and taxes.</p>
+      </div>
+
+      <h2>How good is it?</h2>
+      <div class="card">
+        <div class="chart-head"><div><h3>Model comparison</h3><p>Both models trained on Jan–May and tested on June rides they had never seen</p></div></div>
+        <div class="table-scroll" id="modelTable"></div>
+      </div>
+
+      <div class="card chart-card" style="margin-top:14px">
+        <div class="chart-head"><div><h3>Predicted vs actual fare</h3><p>2,000 random June rides · dots on the diagonal line are perfect predictions</p></div></div>
+        <div class="chart" id="scatterChart"></div>
+        <ul class="insights" id="scatterInsights"></ul>
+      </div>
+
+      <div class="grid g2" style="margin-top:14px">
+        <div class="card chart-card">
+          <div class="chart-head"><div><h3>Average error by trip length</h3><p>Mean absolute error, dollars</p></div>
+            <button class="toggle" data-table="distTable">Show table</button></div>
+          <div class="chart" id="distChart"></div>
+          <div class="table-scroll" id="distTable" hidden></div>
+        </div>
+        <div class="card chart-card">
+          <div class="chart-head"><div><h3>What the model relies on</h3><p>Feature importance in the Random Forest</p></div></div>
+          <div class="chart" id="impChart"></div>
+        </div>
+      </div>
+      <ul class="insights" id="predictInsights"></ul>
+    </div>
+  </section>
+
+  <!-- LIVE -->
+  <section class="page" id="page-live">
+    <h1>Hadoop live</h1>
+    <p class="lead">Hadoop runs in the background on this Mac. These are its own web dashboards.
+      They only work while Hadoop is switched on.</p>
+    <div class="card" id="liveShared" hidden style="margin-bottom:14px">
+      <b>You're viewing the shared copy of this website.</b>
+      <span class="muted">Hadoop runs on the project laptop, so these buttons only work there. All results on the
+      other pages were produced by that Hadoop setup.</span>
+    </div>
+
+    <div class="grid g2">
+      <div class="card">
+        <h3>HDFS: the storage</h3>
+        <div class="status"><span class="dot" id="dot-hdfs"></span><span id="txt-hdfs">Checking…</span></div>
+        <p class="muted">Browse the files Hadoop is storing: the raw data, the CSV copy and the job outputs.</p>
+        <a class="btn" href="http://localhost:9870/explorer.html#/taxi" target="_blank" rel="noopener">Open file browser ↗</a>
+      </div>
+      <div class="card">
+        <h3>YARN: the work</h3>
+        <div class="status"><span class="dot" id="dot-yarn"></span><span id="txt-yarn">Checking…</span></div>
+        <p class="muted">See every job Hadoop has run: when, how long it took, and whether it succeeded.</p>
+        <a class="btn" href="http://localhost:8088/cluster/apps" target="_blank" rel="noopener">Open job list ↗</a>
+      </div>
+    </div>
+
+    <h2>If Hadoop is off</h2>
+    <div class="card">
+      <p style="margin-top:0">Open <b>Terminal</b> and run:</p>
+      <pre><code>cd ~/Documents/BDA-Project
+./scripts/start-hadoop.sh</code></pre>
+      <p class="muted" style="margin-bottom:0">Then reload this page. To switch Hadoop off: <code>./scripts/stop-hadoop.sh</code></p>
+    </div>
+
+    <h2>Handy commands</h2>
+    <div class="card table-scroll">
+      <table>
+        <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>source scripts/env.sh</code></td><td>Loads the Hadoop commands (run in every new Terminal)</td></tr>
+          <tr><td><code>jps</code></td><td>Shows whether the 5 Hadoop programs are running</td></tr>
+          <tr><td><code>hdfs dfs -ls /taxi</code></td><td>Lists files in Hadoop's storage</td></tr>
+          <tr><td><code>hdfs dfs -put file /folder/</code></td><td>Copies a file from the Mac into Hadoop</td></tr>
+          <tr><td><code>./scripts/run_rides_per_hour.sh</code></td><td>Runs the MapReduce job (Python mapper and reducer)</td></tr>
+          <tr><td><code>./scripts/run_rides_per_hour_java.sh</code></td><td>Runs the same MapReduce job written in Java</td></tr>
+          <tr><td><code>./scripts/spark-submit.sh spark/analyze_trips.py</code></td><td>Runs the Spark SQL analysis on YARN and prints each answer</td></tr>
+          <tr><td><code>.venv/bin/python scripts/build_website.py</code></td><td>Refreshes this website with the latest results</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- REPORT -->
+  <section class="page" id="page-report">
+    <h1>Report</h1>
+    <p class="lead">Detailed notes for each phase: what was done, why, and what was found.</p>
+    <div class="report-layout">
+      <div class="report-nav" id="reportNav"></div>
+      <div class="card report-body" id="reportBody"></div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="wrap">
+  Big Data Analytics project · Data: NYC Taxi &amp; Limousine Commission, Jan–Jun 2024 · Built with Hadoop 3.5 (HDFS, YARN, MapReduce) and Spark 4.3
+</footer>
+
+<script src="data.js"></script>
+<script>
+const D = window.PROJECT_DATA || {};
+const fmt = n => n.toLocaleString("en-US");
+const short = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, "") + "M"
+                 : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(n);
+const $ = id => document.getElementById(id);
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const hourLabel = h => (h % 12 === 0 ? 12 : h % 12) + (h < 12 ? " am" : " pm");
+
+/* ---------- theme toggle ---------- */
+(function () {
+  let saved = null;
+  try { saved = localStorage.getItem("theme"); } catch (e) {}
+  if (saved) document.documentElement.dataset.theme = saved;
+  $("themeBtn").onclick = () => {
+    const isDark = document.documentElement.dataset.theme
+      ? document.documentElement.dataset.theme === "dark"
+      : matchMedia("(prefers-color-scheme: dark)").matches;
+    const next = isDark ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("theme", next); } catch (e) {}
+    if (typeof renderCharts === "function") renderCharts();
+  };
+})();
+
+/* ---------- routing ---------- */
+function route() {
+  const id = (location.hash || "#home").slice(1);
+  document.querySelectorAll("section.page").forEach(s => s.classList.toggle("active", s.id === "page-" + id));
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + id));
+  if (!document.querySelector("section.page.active")) { location.hash = "#home"; return; }
+  window.scrollTo(0, 0);
+  renderCharts();
+  if (id === "live") checkLive();
+}
+addEventListener("hashchange", route);
+
+/* ---------- small builders ---------- */
+function stat(label, value, note) {
+  return `<div class="card stat"><div class="label">${label}</div><div class="value">${value}</div><div class="note">${note || ""}</div></div>`;
+}
+function table(el, head, rows, textCols = 1) {
+  const cls = i => i >= textCols ? "num" : "";
+  el.innerHTML = `<table><thead><tr>${head.map((h, i) => `<th class="${cls(i)}">${h}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td class="${cls(i)}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+document.querySelectorAll(".toggle[data-table]").forEach(btn => {
+  btn.onclick = () => {
+    const t = $(btn.dataset.table);
+    t.hidden = !t.hidden;
+    btn.textContent = t.hidden ? "Show table" : "Hide table";
+  };
+});
+
+/* ---------- bar chart (single series, SVG, hover tooltip) ---------- */
+function niceStep(v) {
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
+function barChart(container, rows, opts) {
+  const W = Math.max(container.clientWidth, 280);
+  const H = opts.height || 280;
+  const m = { top: 24, right: 8, bottom: 30, left: 48 };
+  const iw = W - m.left - m.right, ih = H - m.top - m.bottom;
+  const step = niceStep(Math.max(...rows.map(r => r.value)) / 4);
+  const max = Math.ceil(Math.max(...rows.map(r => r.value)) / step) * step;
+  const n = rows.length, slot = iw / n, gap = Math.max(2, slot * (opts.gapRatio ?? 0.22));
+  const bw = slot - gap;
+  const y = v => m.top + ih - (v / max) * ih;
+  const ticks = []; for (let t = 0; t <= max + 1e-9; t += step) ticks.push(t);
+  const every = opts.labelEvery || 1;
+
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.aria}">`;
+  s += `<g class="axis">`;
+  ticks.forEach(t => {
+    s += `<line class="gridline" x1="${m.left}" x2="${W - m.right}" y1="${y(t)}" y2="${y(t)}"/>`;
+    s += `<text x="${m.left - 8}" y="${y(t) + 4}" text-anchor="end">${(opts.axisFmt || short)(t)}</text>`;
+  });
+  rows.forEach((r, i) => {
+    if (i % every === 0) s += `<text x="${m.left + i * slot + slot / 2}" y="${H - 8}" text-anchor="middle">${r.tick}</text>`;
+  });
+  s += `</g>`;
+  rows.forEach((r, i) => {
+    const x = m.left + i * slot + gap / 2, top = y(r.value), h = m.top + ih - top, rad = Math.min(4, bw / 2, h);
+    // rounded top corners, square at the baseline
+    const d = `M${x},${m.top + ih} V${top + rad} Q${x},${top} ${x + rad},${top} H${x + bw - rad} Q${x + bw},${top} ${x + bw},${top + rad} V${m.top + ih} Z`;
+    s += `<rect class="hit" data-i="${i}" x="${m.left + i * slot}" y="${m.top}" width="${slot}" height="${ih}"/>`;
+    s += `<path class="bar-mark" data-i="${i}" d="${d}"/>`;
+  });
+  const lab = opts.labelFmt || short;
+  (opts.labels || []).forEach(i => {
+    const r = rows[i];
+    s += `<text class="dlabel" x="${m.left + i * slot + slot / 2}" y="${y(r.value) - 7}" text-anchor="middle">${lab(r.value)}</text>`;
+  });
+  s += `<line class="baseline" x1="${m.left}" x2="${W - m.right}" y1="${m.top + ih}" y2="${m.top + ih}"/></svg>`;
+  container.innerHTML = s;
+
+  // tooltip
+  const card = container.closest(".chart-card");
+  let tip = card.querySelector(".tooltip");
+  if (!tip) { tip = document.createElement("div"); tip.className = "tooltip"; card.appendChild(tip); }
+  const svg = container.querySelector("svg");
+  const marks = container.querySelectorAll(".bar-mark");
+  container.querySelectorAll(".hit").forEach(h => {
+    h.addEventListener("mouseenter", () => {
+      const i = +h.dataset.i, r = rows[i];
+      marks.forEach(mk => mk.classList.toggle("hover", +mk.dataset.i === i));
+      tip.innerHTML = opts.tip ? opts.tip(r) : `${r.name}<br><b>${fmt(r.value)}</b> rides`;
+      const scale = svg.getBoundingClientRect().width / W;
+      const cardBox = card.getBoundingClientRect(), svgBox = svg.getBoundingClientRect();
+      tip.style.left = (svgBox.left - cardBox.left + (m.left + i * slot + slot / 2) * scale) + "px";
+      tip.style.top = (svgBox.top - cardBox.top + y(r.value) * scale) + "px";
+      tip.style.opacity = 1;
+    });
+    h.addEventListener("mouseleave", () => { tip.style.opacity = 0; marks.forEach(mk => mk.classList.remove("hover")); });
+  });
+}
+
+/* ---------- horizontal bar chart (ranked lists) ---------- */
+function hbarChart(container, rows, opts) {
+  const W = Math.max(container.clientWidth, 280);
+  const labelW = Math.min(opts.labelWidth || 230, W * 0.45);
+  const rowH = 30, gap = 8, m = { top: 4, right: 64, bottom: 4, left: labelW + 10 };
+  const H = m.top + m.bottom + rows.length * rowH;
+  const iw = W - m.left - m.right;
+  const max = Math.max(...rows.map(r => r.value));
+  const x = v => (v / max) * iw;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.aria}"><g class="axis">`;
+  rows.forEach((r, i) => {
+    const yy = m.top + i * rowH;
+    const maxChars = Math.floor(labelW / 7);
+    const name = r.name.length > maxChars ? r.name.slice(0, maxChars - 1) + "…" : r.name;
+    s += `<text x="${labelW}" y="${yy + rowH / 2 + 4}" text-anchor="end" style="fill:var(--text-2);font-size:13px">${name}</text>`;
+  });
+  s += `</g>`;
+  rows.forEach((r, i) => {
+    const yy = m.top + i * rowH + gap / 2, bh = rowH - gap, w = Math.max(x(r.value), 2), rad = Math.min(4, bh / 2, w);
+    const x0 = m.left;
+    const d = `M${x0},${yy} H${x0 + w - rad} Q${x0 + w},${yy} ${x0 + w},${yy + rad} V${yy + bh - rad} Q${x0 + w},${yy + bh} ${x0 + w - rad},${yy + bh} H${x0} Z`;
+    s += `<rect class="hit" data-i="${i}" x="0" y="${m.top + i * rowH}" width="${W}" height="${rowH}"/>`;
+    s += `<path class="bar-mark" data-i="${i}" d="${d}"/>`;
+    s += `<text class="dlabel" x="${x0 + w + 6}" y="${yy + bh / 2 + 4}" style="font-weight:500;fill:var(--text-2)">${(opts.labelFmt || short)(r.value)}</text>`;
+  });
+  s += `<line class="baseline" x1="${m.left}" x2="${m.left}" y1="${m.top}" y2="${H - m.bottom}"/></svg>`;
+  container.innerHTML = s;
+  attachTip(container, W, (i) => ({ x: m.left + x(rows[i].value), y: m.top + i * rowH + gap / 2, html: opts.tip(rows[i]) }));
+}
+
+/* ---------- heatmap (weekday x hour), sequential blue ---------- */
+const RAMP = ["#cde2fb","#b7d3f6","#9ec5f4","#86b6ef","#6da7ec","#5598e7","#3987e5","#2a78d6","#256abf","#1c5cab","#184f95","#104281","#0d366b"];
+function heatmap(container, cells, opts) {
+  const W = Math.max(container.clientWidth, 280);
+  const m = { top: 4, right: 4, bottom: 26, left: 44 };
+  const cols = 24, rowsN = opts.rows.length;
+  const cw = (W - m.left - m.right) / cols, ch = Math.max(18, Math.min(30, cw * 1.1));
+  const H = m.top + m.bottom + rowsN * ch;
+  const vals = cells.map(c => c.value), lo = Math.min(...vals), hi = Math.max(...vals);
+  // dark mode: busier = brighter (ramp reversed), so the busiest cells stand out from the dark surface
+  const ramp = getComputedStyle(document.documentElement).colorScheme === "dark" ? RAMP.slice().reverse() : RAMP;
+  const color = v => ramp[Math.min(ramp.length - 1, Math.floor((v - lo) / (hi - lo + 1e-9) * ramp.length))];
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.aria}"><g class="axis">`;
+  opts.rows.forEach((r, i) => s += `<text x="${m.left - 8}" y="${m.top + i * ch + ch / 2 + 4}" text-anchor="end">${r}</text>`);
+  for (let h = 0; h < 24; h += 3) s += `<text x="${m.left + h * cw + cw / 2}" y="${H - 8}" text-anchor="middle">${hourLabel(h).replace(" ", "")}</text>`;
+  s += `</g>`;
+  cells.forEach((c, i) => {
+    s += `<rect class="cell" data-i="${i}" x="${m.left + c.col * cw + 1}" y="${m.top + c.row * ch + 1}" width="${cw - 2}" height="${ch - 2}" rx="2" fill="${color(c.value)}"/>`;
+  });
+  s += `</svg>`;
+  container.innerHTML = s;
+  attachTip(container, W, (i) => ({ x: m.left + cells[i].col * cw + cw / 2, y: m.top + cells[i].row * ch, html: opts.tip(cells[i]) }), ".cell");
+  const leg = $(opts.legend);
+  if (leg) leg.innerHTML = `<span>${short(lo)}</span><span class="ramp">${ramp.map(c => `<i style="background:${c}"></i>`).join("")}</span><span>${short(hi)} rides / hour</span>`;
+}
+
+/* shared tooltip for hbar + heatmap */
+function attachTip(container, W, locate, sel = ".hit") {
+  const card = container.closest(".chart-card");
+  let tip = card.querySelector(".tooltip");
+  if (!tip) { tip = document.createElement("div"); tip.className = "tooltip"; card.appendChild(tip); }
+  const svg = container.querySelector("svg");
+  const marks = container.querySelectorAll(".bar-mark");
+  container.querySelectorAll(sel).forEach(el => {
+    el.addEventListener("mouseenter", () => {
+      const i = +el.dataset.i, p = locate(i);
+      marks.forEach(mk => mk.classList.toggle("hover", +mk.dataset.i === i));
+      if (sel === ".cell") el.classList.add("hover");
+      tip.innerHTML = p.html;
+      const scale = svg.getBoundingClientRect().width / W;
+      const cb = card.getBoundingClientRect(), sb = svg.getBoundingClientRect();
+      tip.style.left = (sb.left - cb.left + p.x * scale) + "px";
+      tip.style.top = (sb.top - cb.top + p.y * scale) + "px";
+      tip.style.opacity = 1;
+    });
+    el.addEventListener("mouseleave", () => { tip.style.opacity = 0; el.classList.remove("hover"); marks.forEach(mk => mk.classList.remove("hover")); });
+  });
+}
+
+/* ---------- pages ---------- */
+const hourly = D.rides_per_hour || [];
+const peak = hourly.length ? hourly.reduce((a, b) => b.rides > a.rides ? b : a) : null;
+const low = hourly.length ? hourly.reduce((a, b) => b.rides < a.rides ? b : a) : null;
+
+// Home
+$("homeStats").innerHTML =
+  stat("Taxi rides analysed", short(D.total_rides || 0), fmt(D.total_rides || 0) + " rows") +
+  stat("Time period", (D.months || []).length + " months", "January–June 2024") +
+  stat("Data size", "2 GB", (D.raw_mb || 0) + " MB compressed (Parquet)") +
+  stat("Busiest hour", peak ? hourLabel(peak.hour) : "–", peak ? fmt(peak.rides) + " rides" : "");
+
+const PHASES = [
+  ["Setup", "Installed Hadoop 3.5 (HDFS + YARN) on a Mac in pseudo-distributed mode.", "done"],
+  ["Data loading", "Downloaded 20.3 million taxi rides and stored them in HDFS.", "done"],
+  ["MapReduce", "Counted rides by hour of day with a Python MapReduce job.", "done"],
+  ["Data cleaning", "Removed bad rows (negative fares, zero distance, wrong dates) with Spark on YARN.", "next"],
+  ["Analysis", "Answered 9 questions with Spark SQL: busiest areas, weekdays, fares, tips.", "later"],
+  ["Final report", "Wrote the final report and viva guide; all results are on this website.", "later"],
+  ["Fare prediction", "Trained a machine-learning model with Spark MLlib on YARN to predict fares before a ride.", "later"],
+];
+const BADGE = { done: "✓ Done", next: "● Up next", later: "Later" };
+$("phases").innerHTML = PHASES.map((p, i) =>
+  `<li><span class="ph-num">${i + 1}</span><div class="ph-body"><div class="ph-title">${p[0]}</div><div class="ph-desc">${p[1]}</div></div><span class="badge ${p[2]}">${BADGE[p[2]]}</span></li>`
+).join("");
+
+$("rawNode").textContent = `6 Parquet files, ${D.raw_mb || "?"} MB`;
+
+// Dataset
+const monthRows = (D.months || []).map(m => ({ tick: MONTHS[+m.month.slice(5) - 1], name: MONTHS[+m.month.slice(5) - 1] + " " + m.month.slice(0, 4), value: m.rides }));
+table($("monthsTable"), ["Month", "Rides"], monthRows.map(r => [r.name, fmt(r.value)]).concat([["<b>Total</b>", "<b>" + fmt(D.total_rides || 0) + "</b>"]]));
+$("colNote").textContent = `The full dataset has ${(D.columns || []).length} columns. The main ones are shown above.`;
+const q = D.quality || {};
+const pct = v => D.total_rides ? (100 * v / D.total_rides).toFixed(1) + "% of rides" : "";
+$("qualityStats").innerHTML =
+  stat("Negative fares", short(q.negative_fare || 0), pct(q.negative_fare || 0)) +
+  stat("Zero-distance trips", short(q.zero_distance || 0), pct(q.zero_distance || 0)) +
+  stat("Missing passenger count", short(q.missing_passengers || 0), pct(q.missing_passengers || 0)) +
+  stat("Date outside its month", fmt(q.outside_month || 0), "pickup date doesn't match the monthly file");
+
+// Dashboard
+const hourRows = hourly.map(h => ({ tick: h.hour % 3 === 0 ? hourLabel(h.hour).replace(" ", "") : "", name: hourLabel(h.hour) + "–" + hourLabel((h.hour + 1) % 24), value: h.rides }));
+table($("hourTable"), ["Hour", "Rides"], hourRows.map(r => [r.name, fmt(r.value)]));
+if (peak) {
+  const rush = hourly.filter(h => h.hour >= 16 && h.hour <= 19).reduce((a, b) => a + b.rides, 0);
+  $("dashStats").innerHTML =
+    stat("Busiest hour", hourLabel(peak.hour), fmt(peak.rides) + " rides") +
+    stat("Quietest hour", hourLabel(low.hour), fmt(low.rides) + " rides") +
+    stat("Peak ÷ quietest", (peak.rides / low.rides).toFixed(0) + "×", "busier at the peak") +
+    stat("Evening rush share", (100 * rush / D.total_rides).toFixed(0) + "%", "of all rides between 4 and 8 pm");
+  $("hourInsights").innerHTML = `
+    <li><b>${hourLabel(peak.hour)}–${hourLabel(peak.hour + 1)}</b> is the busiest hour: people going home from work.</li>
+    <li>Demand is lowest at <b>${hourLabel(low.hour)}</b>, about ${(peak.rides / low.rides).toFixed(0)}× fewer rides than the peak.</li>
+    <li>Rides rise steadily from 6 am and stay high until about 11 pm, which reflects New York's nightlife.</li>`;
+}
+
+// Phase 4: cleaning
+const money = n => "$" + (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : fmt(n));
+const cleanRep = D.cleaning_report || [];
+let cleanRows = [];
+if (cleanRep.length) {
+  $("cleaningBlock").hidden = false;
+  const raw = cleanRep[0].rows, kept = cleanRep[cleanRep.length - 1].rows;
+  cleanRows = cleanRep.slice(1, -1).map(r => ({ name: r.step, value: r.rows }))
+    .sort((a, b) => b.value - a.value);
+  table($("cleanTable"), ["Step", "Rows"], cleanRep.map(r => [r.step, fmt(r.rows)]));
+  $("cleanInsights").innerHTML = `
+    <li>Started with <b>${fmt(raw)}</b> rides; <b>${fmt(kept)}</b> are left after cleaning.</li>
+    <li><b>${fmt(raw - kept)}</b> rows (${(100 * (raw - kept) / raw).toFixed(1)}%) were removed. All later analysis uses only the clean rides.</li>`;
+  PHASES[3][2] = "done";
+}
+
+// Phase 5: analysis
+const S = (D.summary || [])[0];
+let zoneRows = [], weekdayRows = [], heatCells = [], fareRows = [], tipRows = [], payRows = [];
+if (S) {
+  $("phase5").hidden = false; $("phase5Pending").hidden = true;
+  PHASES[4][2] = "done"; PHASES[5][2] = "next";
+  $("moneyStats").innerHTML =
+    stat("Total paid by riders", money(S.revenue), "fares + taxes + tips, 6 months") +
+    stat("Average fare", "$" + S.avg_fare.toFixed(2), `average trip ${S.avg_distance_miles} miles`) +
+    stat("Average ride time", S.avg_duration_min + " min", "pickup to drop-off") +
+    stat("Average card tip", S.avg_tip_pct_card + "%", "of the fare");
+
+  zoneRows = (D.top_pickup_zones || []).map(z => ({ name: z.zone, borough: z.borough, value: z.rides }));
+  table($("zonesTable"), ["Zone", "Borough", "Rides"], zoneRows.map(z => [z.name, z.borough, fmt(z.value)]), 2);
+  if (zoneRows.length) {
+    const airports = zoneRows.filter(z => /Airport/.test(z.name));
+    const manh = zoneRows.filter(z => z.borough === "Manhattan").length;
+    $("zonesInsights").innerHTML = `
+      <li><b>${zoneRows[0].name}</b> is the busiest pickup zone, with ${fmt(zoneRows[0].value)} rides.</li>
+      <li><b>${manh} of the top 10</b> zones are in Manhattan.</li>
+      ${airports.length ? `<li>Airports matter: ${airports.map(a => `<b>${a.name}</b>`).join(" and ")} are in the top 10.</li>` : ""}`;
+  }
+  table($("routesTable"), ["From", "To", "Rides", "Avg fare"],
+    (D.top_routes || []).map(r => [r.pickup_zone, r.dropoff_zone, fmt(r.rides), "$" + r.avg_fare.toFixed(2)]), 2);
+
+  weekdayRows = (D.rides_by_weekday || []).slice().sort((a, b) => ((a.weekday_num + 5) % 7) - ((b.weekday_num + 5) % 7))
+    .map(w => ({ tick: w.weekday, name: w.weekday, value: w.avg_rides_per_day }));
+  table($("weekdayTable"), ["Weekday", "Avg rides per day"], weekdayRows.map(w => [w.name, fmt(w.value)]));
+
+  const ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  heatCells = (D.weekday_hour || []).map(c => ({ row: ORDER.indexOf(c.weekday), col: c.hour, value: c.avg_rides, weekday: c.weekday }));
+  if (heatCells.length) {
+    const top = heatCells.reduce((a, b) => b.value > a.value ? b : a);
+    const sun4 = heatCells.find(c => c.weekday === "Sun" && c.col === 0), wed4 = heatCells.find(c => c.weekday === "Wed" && c.col === 0);
+    $("heatInsights").innerHTML = `
+      <li>The single busiest slot is <b>${top.weekday} ${hourLabel(top.col)}</b>, with about ${fmt(top.value)} rides in that hour.</li>
+      <li>Weekday mornings (7–9 am) are busy with commuters; weekend mornings are quiet.</li>
+      ${sun4 && wed4 ? `<li>Late nights are busiest at weekends: midnight on Sunday (Saturday night) has ${fmt(sun4.value)} rides vs ${fmt(wed4.value)} on Wednesday.</li>` : ""}`;
+  }
+
+  const fares = D.fares_by_hour || [];
+  fareRows = fares.map(f => ({ tick: f.hour % 6 === 0 ? hourLabel(f.hour).replace(" ", "") : "", name: hourLabel(f.hour), value: f.avg_fare, dist: f.avg_distance_miles }));
+  tipRows = fares.map(f => ({ tick: f.hour % 6 === 0 ? hourLabel(f.hour).replace(" ", "") : "", name: hourLabel(f.hour), value: f.avg_tip_pct_card }));
+  if (fares.length) {
+    const fmax = fares.reduce((a, b) => b.avg_fare > a.avg_fare ? b : a);
+    // busy hours only (6 am to midnight): the 2–4 am figures come from few rides and jump around
+    const tmax = fares.filter(f => f.hour >= 6).reduce((a, b) => b.avg_tip_pct_card > a.avg_tip_pct_card ? b : a);
+    $("fareInsights").innerHTML = `
+      <li>Fares are highest around <b>${hourLabel(fmax.hour)}</b> (avg $${fmax.avg_fare.toFixed(2)}): early-morning trips are longer, often to airports (${fmax.avg_distance_miles} miles on average).</li>
+      <li>Among the busy hours, card tips are highest around <b>${hourLabel(tmax.hour)}</b> (${tmax.avg_tip_pct_card}% of the fare): evening riders tip more than morning commuters.</li>`;
+  }
+
+  payRows = (D.payment_types || []).map(p => ({ name: p.payment, value: p.rides, tipv: p.avg_tip }));
+  table($("payTable"), ["Payment", "Rides", "Avg tip"], payRows.map(p => [p.name, fmt(p.value), "$" + p.tipv.toFixed(2)]));
+
+  table($("monthlyTable"), ["Month", "Rides", "Total paid by riders", "Avg fare", "Avg distance (mi)"],
+    (D.monthly_summary || []).map(m => [MONTHS[+m.month.slice(5) - 1] + " " + m.month.slice(0, 4), fmt(m.rides), money(m.revenue), "$" + m.avg_fare.toFixed(2), m.avg_distance_miles]));
+}
+$("phases").innerHTML = PHASES.map((p, i) =>
+  `<li><span class="ph-num">${i + 1}</span><div class="ph-body"><div class="ph-title">${p[0]}</div><div class="ph-desc">${p[1]}</div></div><span class="badge ${p[2]}">${BADGE[p[2]]}</span></li>`
+).join("");
+
+// Phase 7: fare prediction
+const FM = D.fare_model_metrics || [];
+const DAYS = ["", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];   // Spark: 1 = Sunday
+const FEATURE_NAMES = { trip_distance: "Trip distance", PULocationID: "Pickup zone", DOLocationID: "Drop-off zone",
+  pickup_hour: "Hour of day", weekday_num: "Day of week", passengers: "Passengers", pu_airport: "Pickup at airport", do_airport: "Drop-off at airport" };
+let scatterPts = [], distRows = [], impRows = [];
+if (FM.length) {
+  $("predictBlock").hidden = false; $("predictPending").hidden = true;
+  PHASES[6][2] = "done";
+  const rf = FM.find(m => m.model === "Random Forest") || FM[FM.length - 1];
+  const lr = FM.find(m => m.model === "Linear Regression");
+  $("predictStats").innerHTML =
+    stat("Typical error", "$" + rf.mae.toFixed(2), "mean absolute error, Random Forest") +
+    stat("Accuracy (R²)", (100 * rf.r2).toFixed(0) + "%", "of fare variation explained") +
+    stat("Trained on", short(rf.train_rows), "rides, Jan–May 2024") +
+    stat("Tested on", short(rf.test_rows), "June rides it had never seen");
+  table($("modelTable"), ["Model", "Typical error (MAE)", "RMSE", "R²", "Training time"],
+    FM.map(m => [`<b>${m.model}</b>`, "$" + m.mae.toFixed(2), "$" + m.rmse.toFixed(2), m.r2.toFixed(3), m.train_seconds + " s"]));
+
+  scatterPts = (D.fare_predictions_sample || []).map(p => ({ x: p.actual, y: p.predicted, d: p.distance }));
+  distRows = (D.fare_error_by_distance || []).map(r => ({ tick: r.miles, name: r.miles + " miles", value: r.mae, rides: r.rides, a: r.avg_actual, p: r.avg_predicted }));
+  table($("distTable"), ["Miles", "Rides", "Avg actual", "Avg predicted", "MAE"],
+    distRows.map(r => [r.name, fmt(r.rides), "$" + r.a.toFixed(2), "$" + r.p.toFixed(2), "$" + r.value.toFixed(2)]));
+  impRows = (D.fare_feature_importance || []).map(f => ({ name: FEATURE_NAMES[f.feature] || f.feature, value: f.importance }));
+
+  const within = scatterPts.filter(p => Math.abs(p.x - p.y) <= 3).length;
+  $("scatterInsights").innerHTML = `
+    <li><b>${scatterPts.length ? Math.round(100 * within / scatterPts.length) : 0}%</b> of these rides were predicted within $3 of the real fare.</li>
+    <li>The tight cluster at <b>$70</b> is the flat fare between JFK Airport and Manhattan; the model learned it from the zones and predicts it well.</li>`;
+  if (lr) {
+    const top = impRows[0];
+    $("predictInsights").innerHTML = `
+      <li>The Random Forest's typical error is <b>$${rf.mae.toFixed(2)}</b>, compared with $${lr.mae.toFixed(2)} for Linear Regression.</li>
+      ${top ? `<li><b>${top.name}</b> matters most (${(100 * top.value).toFixed(0)}% of the model's decisions), as expected: the meter charges by distance.</li>` : ""}
+      <li>Trip duration was deliberately <b>not</b> used: it is only known after the ride ends.</li>`;
+  }
+
+  // Calculator: precomputed predictions for the 15 most popular routes
+  const RP = D.fare_route_predictions || [];
+  const routes = [...new Map(RP.map(r => [r.from + " → " + r.to, r])).values()];
+  $("calcRoute").innerHTML = routes.map((r, i) => `<option value="${i}">${r.from} → ${r.to}</option>`).join("");
+  $("calcHour").innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h}"${h === 18 ? " selected" : ""}>${hourLabel(h)}</option>`).join("");
+  $("calcDay").innerHTML = [2, 3, 4, 5, 6, 7, 1].map(d => `<option value="${d}"${d === 5 ? " selected" : ""}>${DAYS[d]}</option>`).join("");
+  const calc = () => {
+    const r = routes[+$("calcRoute").value]; if (!r) return;
+    const h = +$("calcHour").value, d = +$("calcDay").value;
+    const hit = RP.find(x => x.from === r.from && x.to === r.to && x.hour === h && x.weekday_num === d);
+    $("calcPred").textContent = hit ? "$" + hit.predicted.toFixed(2) : "–";
+    $("calcActual").textContent = hit && hit.actual_avg_hour !== "" && hit.actual_avg_hour != null ? "$" + (+hit.actual_avg_hour).toFixed(2) : "–";
+    $("calcMiles").textContent = `typical distance ${(+r.miles).toFixed(2)} miles`;
+  };
+  ["calcRoute", "calcHour", "calcDay"].forEach(id => $(id).onchange = calc);
+  calc();
+}
+
+/* ---------- scatter chart: predicted vs actual ---------- */
+function scatterChart(container, pts, opts) {
+  const W = Math.max(container.clientWidth, 280), H = opts.height || 360;
+  const m = { top: 12, right: 12, bottom: 40, left: 52 };
+  const iw = W - m.left - m.right, ih = H - m.top - m.bottom;
+  const cap = opts.cap, step = niceStep(cap / 5);
+  const x = v => m.left + Math.min(v, cap) / cap * iw, y = v => m.top + ih - Math.min(v, cap) / cap * ih;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${opts.aria}"><g class="axis">`;
+  for (let t = 0; t <= cap + 1e-9; t += step) {
+    s += `<line class="gridline" x1="${m.left}" x2="${W - m.right}" y1="${y(t)}" y2="${y(t)}"/>`;
+    s += `<text x="${m.left - 8}" y="${y(t) + 4}" text-anchor="end">$${t}</text>`;
+    s += `<text x="${x(t)}" y="${H - 22}" text-anchor="middle">$${t}</text>`;
+  }
+  s += `<text x="${m.left + iw / 2}" y="${H - 4}" text-anchor="middle">Actual fare</text>`;
+  s += `<text transform="translate(12 ${m.top + ih / 2}) rotate(-90)" text-anchor="middle">Predicted fare</text></g>`;
+  s += `<line class="ideal" x1="${x(0)}" y1="${y(0)}" x2="${x(cap)}" y2="${y(cap)}"/>`;
+  pts.forEach((p, i) => { s += `<circle class="dot-mark pt" data-i="${i}" cx="${x(p.x).toFixed(1)}" cy="${y(p.y).toFixed(1)}" r="3"/>`; });
+  s += `<line class="baseline" x1="${m.left}" x2="${W - m.right}" y1="${m.top + ih}" y2="${m.top + ih}"/></svg>`;
+  container.innerHTML = s;
+  attachTip(container, W, i => ({ x: x(pts[i].x), y: y(pts[i].y) - 4,
+    html: `Actual <b>$${pts[i].x.toFixed(2)}</b> · predicted <b>$${pts[i].y.toFixed(2)}</b><br>${pts[i].d} miles` }), ".pt");
+}
+
+// Report
+const rep = D.report || [];
+function showReport(i) {
+  $("reportBody").innerHTML = rep[i] ? rep[i].html : "<p>No report pages yet.</p>";
+  document.querySelectorAll("#reportNav button").forEach((b, j) => b.classList.toggle("active", i === j));
+}
+// short names in the side menu: "Phase 1: Hadoop setup (pseudo-...)" -> "1 · Hadoop setup"
+const navName = t => t.replace(/\s*\(.*\)\s*$/, "").replace(/^Phase (\d+):\s*/, "$1 · ").replace(/:.*$/, "");
+$("reportNav").innerHTML = rep.map((r, i) => `<button data-i="${i}">${navName(r.title)}</button>`).join("");
+document.querySelectorAll("#reportNav button").forEach(b => b.onclick = () => { showReport(+b.dataset.i); window.scrollTo(0, 0); });
+const finalIdx = rep.findIndex(r => r.title.startsWith("Final Report"));
+showReport(finalIdx >= 0 ? finalIdx : 0);
+
+// home quick links open a specific report page
+if (finalIdx >= 0) {
+  $("quickLinks").hidden = false;
+  PHASES[5][2] = "done";
+  $("phases").innerHTML = PHASES.map((p, i) =>
+    `<li><span class="ph-num">${i + 1}</span><div class="ph-body"><div class="ph-title">${p[0]}</div><div class="ph-desc">${p[1]}</div></div><span class="badge ${p[2]}">${BADGE[p[2]]}</span></li>`
+  ).join("");
+}
+document.querySelectorAll("a.quick").forEach(a => a.addEventListener("click", () => {
+  const i = rep.findIndex(r => r.title.startsWith(a.dataset.doc));
+  if (i >= 0) showReport(i);
+}));
+
+/* ---------- charts render when visible, and on resize ---------- */
+function renderCharts() {
+  const page = document.querySelector("section.page.active");
+  if (!page) return;
+  renderPredict();
+  if (page.id === "page-dataset" && monthRows.length)
+    barChart($("monthsChart"), monthRows, { aria: "Rides per month", height: 260, gapRatio: 0.35, labels: monthRows.map((_, i) => i) });
+  if (page.id === "page-dashboard" && hourRows.length) {
+    const pi = hourly.indexOf(peak), li = hourly.indexOf(low);
+    barChart($("hourChart"), hourRows, { aria: "Rides by hour of day", height: 300, gapRatio: 0.18, labels: [pi, li] });
+  }
+  if (page.id === "page-dataset" && cleanRows.length)
+    hbarChart($("cleanChart"), cleanRows, { aria: "Rows removed per rule", labelWidth: 260, labelFmt: fmt, tip: r => `${r.name}<br><b>${fmt(r.value)}</b> rows removed` });
+  if (page.id === "page-dashboard" && S) {
+    hbarChart($("zonesChart"), zoneRows, { aria: "Top pickup zones", tip: r => `${r.name} (${r.borough})<br><b>${fmt(r.value)}</b> rides` });
+    const wmax = weekdayRows.reduce((a, b, i) => b.value > weekdayRows[a].value ? i : a, 0);
+    const wmin = weekdayRows.reduce((a, b, i) => b.value < weekdayRows[a].value ? i : a, 0);
+    barChart($("weekdayChart"), weekdayRows, { aria: "Average rides per day by weekday", height: 240, gapRatio: 0.35, labels: [wmax, wmin], tip: r => `${r.name}<br><b>${fmt(r.value)}</b> rides per day` });
+    heatmap($("heatChart"), heatCells, { aria: "Average rides by weekday and hour", rows: ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"], legend: "heatLegend",
+      tip: c => `${c.weekday} ${hourLabel(c.col)}–${hourLabel((c.col + 1) % 24)}<br><b>${fmt(c.value)}</b> rides on average` });
+    const usd = v => "$" + (+v).toFixed(0), pct = v => (+v).toFixed(0) + "%";
+    const fi = fareRows.reduce((a, b, i) => b.value > fareRows[a].value ? i : a, 0);
+    const ti = tipRows.reduce((a, b, i) => b.value > tipRows[a].value ? i : a, 0);
+    barChart($("fareChart"), fareRows, { aria: "Average fare by hour", height: 220, gapRatio: 0.2, axisFmt: usd, labels: [fi], labelFmt: v => "$" + v.toFixed(2),
+      tip: r => `${r.name}<br><b>$${r.value.toFixed(2)}</b> avg fare · ${r.dist} mi` });
+    barChart($("tipChart"), tipRows, { aria: "Average tip percent by hour", height: 220, gapRatio: 0.2, axisFmt: pct, labels: [ti], labelFmt: v => v.toFixed(1) + "%",
+      tip: r => `${r.name}<br><b>${r.value}%</b> avg tip (card)` });
+    hbarChart($("payChart"), payRows, { aria: "Rides by payment type", labelWidth: 120, tip: r => `${r.name}<br><b>${fmt(r.value)}</b> rides · avg tip $${r.tipv.toFixed(2)}` });
+  }
+}
+function renderPredict() {
+  const page = document.querySelector("section.page.active");
+  if (!page || page.id !== "page-predict" || !FM.length) return;
+  scatterChart($("scatterChart"), scatterPts, { aria: "Predicted versus actual fare", cap: 100 });
+  const usd = v => "$" + (+v).toFixed(0);
+  barChart($("distChart"), distRows, { aria: "Mean absolute error by trip distance", height: 240, gapRatio: 0.35, axisFmt: usd,
+    labels: distRows.map((_, i) => i), labelFmt: v => "$" + v.toFixed(2),
+    tip: r => `${r.name}<br>error <b>$${r.value.toFixed(2)}</b> · ${fmt(r.rides)} rides` });
+  hbarChart($("impChart"), impRows, { aria: "Feature importance", labelWidth: 150, labelFmt: v => (100 * v).toFixed(0) + "%",
+    tip: r => `${r.name}<br><b>${(100 * r.value).toFixed(1)}%</b> importance` });
+}
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(renderCharts, 120); });
+
+/* ---------- live Hadoop check ---------- */
+function ping(url, dot, txt, name) {
+  $(dot).className = "dot"; $(txt).textContent = "Checking…";
+  const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 2500);
+  fetch(url, { mode: "no-cors", signal: ctrl.signal })
+    .then(() => { $(dot).className = "dot up"; $(txt).textContent = name + " is running"; })
+    .catch(() => { $(dot).className = "dot down"; $(txt).textContent = name + " is not running"; })
+    .finally(() => clearTimeout(t));
+}
+function checkLive() {
+  if (window.SHARED) {   // shared online copy: Hadoop only runs on the presenter's Mac
+    $("liveShared").hidden = false;
+    ["hdfs", "yarn"].forEach(k => { $("dot-" + k).className = "dot"; $("txt-" + k).textContent = "Runs on the presenter's Mac"; });
+    return;
+  }
+  ping("http://localhost:9870/", "dot-hdfs", "txt-hdfs", "HDFS");
+  ping("http://localhost:8088/", "dot-yarn", "txt-yarn", "YARN");
+}
+
+route();
+</script>
+</body>
+</html>

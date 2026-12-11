@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+<!-- hdfs-site.xml: storage layer settings -->
+<configuration>
+  <!-- Copies kept of each block. Real clusters use 3; we have only one machine, so 1. -->
+  <property>
+    <name>dfs.replication</name>
+    <value>1</value>
+  </property>
+  <!-- Where the NameNode keeps its metadata (the "table of contents" of HDFS) -->
+  <property>
+    <name>dfs.namenode.name.dir</name>
+    <value>file:///Users/kanak/bda-hadoop/data/namenode</value>
+  </property>
+  <!-- Where the DataNode stores the actual data blocks -->
+  <property>
+    <name>dfs.datanode.data.dir</name>
+    <value>file:///Users/kanak/bda-hadoop/data/datanode</value>
+  </property>
+  <!-- Block size: 128 MB (Hadoop default). Big files get split into 128 MB blocks. -->
+  <property>
+    <name>dfs.blocksize</name>
+    <value>134217728</value>
+  </property>
+  <!-- Bind everything to localhost so the cluster is not reachable from the network -->
+  <property>
+    <name>dfs.namenode.http-address</name>
+    <value>localhost:9870</value>
+  </property>
+</configuration>

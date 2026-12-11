@@ -1,0 +1,18 @@
+# Python environment (recreate with: python3 -m venv .venv && .venv/bin/pip install pyspark pandas)
+.venv/
+__pycache__/
+
+# Raw taxi data (326 MB) - download it instead, see README
+data/raw/trips/
+
+# Compiled Java (rebuilt by scripts/run_rides_per_hour_java.sh)
+mapreduce/rides_per_hour_java/build/
+*.jar
+
+# Report working copies and previews
+report-images/*.pages
+report-images/*preview*.pdf
+
+# Mac and tool files
+.DS_Store
+.claude/

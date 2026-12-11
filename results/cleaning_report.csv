@@ -1,0 +1,9 @@
+step,rows
+Raw rides,20332093
+Pickup date outside the file's month,149
+Fare zero or negative,324077
+Total amount zero or negative,0
+Distance zero or over 100 miles,338720
+Duration under 1 min or over 5 hours,69747
+Unknown pickup or drop-off zone,182335
+Clean rides,19417065

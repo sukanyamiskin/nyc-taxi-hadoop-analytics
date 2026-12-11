@@ -1,0 +1,11 @@
+pickup_zone,dropoff_zone,rides,avg_fare
+Upper East Side South,Upper East Side North,137874,8.87
+Upper East Side North,Upper East Side South,120030,9.37
+Midtown Center,Upper East Side South,65470,10.12
+Upper East Side South,Midtown Center,57353,10.37
+Midtown Center,Upper East Side North,55539,14.14
+Upper West Side South,Lincoln Square East,53640,7.91
+Lincoln Square East,Upper West Side South,53042,8.11
+Upper East Side South,Midtown East,51014,9.55
+Upper West Side South,Upper West Side North,50151,7.25
+Lenox Hill West,Upper East Side North,46018,9.09

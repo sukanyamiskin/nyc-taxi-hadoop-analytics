@@ -1,0 +1,3 @@
+model,rmse,mae,r2,train_seconds,train_rows,test_rows
+Linear Regression,5.026,2.997,0.904,10,1283357,677337
+Random Forest,4.735,2.734,0.914,55,1283357,677337

@@ -1,0 +1,9 @@
+feature,importance
+trip_distance,0.6255
+pu_airport,0.214
+do_airport,0.098
+PULocationID,0.0383
+DOLocationID,0.0181
+pickup_hour,0.004
+passengers,0.0011
+weekday_num,0.0009
